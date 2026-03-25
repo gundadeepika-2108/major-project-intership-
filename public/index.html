@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Real-Time Chat App</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.socket.io/4.6.1/socket.io.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        .chat-container {
+            height: calc(100vh - 4rem);
+        }
+
+        .messages-container {
+            height: calc(100% - 5rem);
+            overflow-y: auto;
+        }
+
+        .sidebar {
+            height: 100vh;
+            border-right: 1px solid #e5e7eb;
+        }
+
+        .message-bubble {
+            max-width: 70%;
+            word-wrap: break-word;
+        }
+
+        .typing-indicator {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .typing-dot {
+            width: 8px;
+            height: 8px;
+            background: #6b7280;
+            border-radius: 50%;
+            animation: typing 1.4s infinite;
+        }
+
+        .typing-dot:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+
+        .typing-dot:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+
+        @keyframes typing {
+            0%, 60%, 100% {
+                transform: translateY(0);
+            }
+            30% {
+                transform: translateY(-10px);
+            }
+        }
+
+        .online-indicator {
+            width: 10px;
+            height: 10px;
+            background: #10b981;
+            border-radius: 50%;
+            border: 2px solid white;
+        }
+
+        .offline-indicator {
+            width: 10px;
+            height: 10px;
+            background: #6b7280;
+            border-radius: 50%;
+            border: 2px solid white;
+        }
+
+        .scrollbar-hide::-webkit-scrollbar {
+            display: none;
+        }
+
+        .scrollbar-hide {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    
+    <!-- Authentication Section -->
+    <div id="auth-section" class="min-h-screen gradient-bg flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-md">
+            <div class="text-center mb-8">
+                <div class="text-5xl mb-4">💬</div>
+                <h1 class="text-3xl font-bold text-gray-800">Chat App</h1>
+                <p class="text-gray-600 mt-2">Connect with friends in real-time</p>
+            </div>
+
+            <!-- Login Form -->
+            <div id="login-form" class="space-y-4">
+                <h2 class="text-2xl font-semibold text-gray-800 mb-4">Login</h2>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Email</label>
+                    <input type="email" id="login-email" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent" placeholder="your@email.com">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Password</label>
+                    <input type="password" id="login-password" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent" placeholder="••••••••">
+                </div>
+                <button onclick="login()" class="w-full bg-purple-600 text-white py-3 rounded-lg hover:bg-purple-700 transition font-semibold">
+                    Login
+                </button>
+                <p class="text-center text-gray-600 text-sm">
+                    Don't have an account? 
+                    <a href="#" onclick="showRegister()" class="text-purple-600 hover:underline font-semibold">Register</a>
+                </p>
+            </div>
+
+            <!-- Register Form -->
+            <div id="register-form" class="space-y-4 hidden">
+                <h2 class="text-2xl font-semibold text-gray-800 mb-4">Register</h2>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Username</label>
+                    <input type="text" id="register-username" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent" placeholder="johndoe">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Email</label>
+                    <input type="email" id="register-email" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent" placeholder="your@email.com">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Password</label>
+                    <input type="password" id="register-password" class="w-full px-4 py-2 border border-gray-300 rounded-lng focus:ring-2 focus:ring-purple-500 focus:border-transparent" placeholder="••••••••">
+                </div>
+                <button onclick="register()" class="w-full bg-purple-600 text-white py-3 rounded-lg hover:bg-purple-700 transition font-semibold">
+                    Register
+                </button>
+                <p class="text-center text-gray-600 text-sm">
+                    Already have an account? 
+                    <a href="#" onclick="showLogin()" class="text-purple-600 hover:underline font-semibold">Login</a>
+                </p>
+            </div>
+
+            <div id="auth-error" class="mt-4 p-3 bg-red-100 text-red-700 rounded-lg hidden"></div>
+        </div>
+    </div>
+
+    <!-- Chat Section -->
+    <div id="chat-section" class="hidden">
+        <div class="flex h-screen">
+            
+            <!-- Sidebar -->
+            <div class="w-80 bg-white sidebar">
+                <!-- User Profile Header -->
+                <div class="p-4 border-b gradient-bg text-white">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center space-x-3">
+                            <img id="user-avatar" src="" alt="Avatar" class="w-12 h-12 rounded-full border-2 border-white">
+                            <div>
+                                <h3 id="user-name" class="font-semibold"></h3>
+                                <p class="text-xs opacity-90">Online</p>
+                            </div>
+                        </div>
+                        <button onclick="logout()" class="hover:bg-white hover:bg-opacity-20 p-2 rounded-lg transition">
+                            <i class="fas fa-sign-out-alt"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Search and New Chat -->
+                <div class="p-4 border-b space-y-3">
+                    <div class="relative">
+                        <input type="text" id="search-users" placeholder="Search users..." class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent">
+                        <i class="fas fa-search absolute left-3 top-3 text-gray-400"></i>
+                    </div>
+                    <button onclick="showNewChatModal()" class="w-full bg-purple-600 text-white py-2 rounded-lg hover:bg-purple-700 transition font-semibold">
+                        <i class="fas fa-plus mr-2"></i>New Chat
+                    </button>
+                </div>
+
+                <!-- Rooms List -->
+                <div id="rooms-list" class="overflow-y-auto scrollbar-hide" style="height: calc(100vh - 240px);">
+                    <!-- Rooms will be populated here -->
+                </div>
+            </div>
+
+            <!-- Main Chat Area -->
+            <div class="flex-1 flex flex-col">
+                <!-- Chat Header -->
+                <div id="chat-header" class="bg-white border-b p-4 flex items-center justify-between">
+                    <div class="flex items-center space-x-3">
+                        <img id="chat-avatar" src="" alt="Avatar" class="w-10 h-10 rounded-full">
+                        <div>
+                            <h3 id="chat-name" class="font-semibold text-gray-800"></h3>
+                            <p id="chat-status" class="text-xs text-gray-500"></p>
+                        </div>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <button class="p-2 hover:bg-gray-100 rounded-lg transition">
+                            <i class="fas fa-phone text-gray-600"></i>
+                        </button>
+                        <button class="p-2 hover:bg-gray-100 rounded-lg transition">
+                            <i class="fas fa-video text-gray-600"></i>
+                        </button>
+                        <button class="p-2 hover:bg-gray-100 rounded-lg transition">
+                            <i class="fas fa-ellipsis-v text-gray-600"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Messages Container -->
+                <div id="messages-container" class="flex-1 overflow-y-auto p-4 space-y-4 bg-gray-50 scrollbar-hide">
+                    <div class="text-center text-gray-500 mt-20">
+                        <i class="fas fa-comments text-6xl mb-4 opacity-30"></i>
+                        <p>Select a chat to start messaging</p>
+                    </div>
+                </div>
+
+                <!-- Typing Indicator -->
+                <div id="typing-indicator" class="px-4 py-2 hidden">
+                    <div class="flex items-center space-x-2 text-sm text-gray-600">
+                        <div class="typing-indicator">
+                            <div class="typing-dot"></div>
+                            <div class="typing-dot"></div>
+                            <div class="typing-dot"></div>
+                        </div>
+                        <span id="typing-username">Someone</span>
+                        <span>is typing...</span>
+                    </div>
+                </div>
+
+                <!-- Message Input -->
+                <div class="bg-white border-t p-4">
+                    <div class="flex items-center space-x-3">
+                        <button class="p-2 hover:bg-gray-100 rounded-lg transition">
+                            <i class="fas fa-paperclip text-gray-600"></i>
+                        </button>
+                        <input 
+                            type="text" 
+                            id="message-input" 
+                            placeholder="Type a message..." 
+                            class="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                            onkeypress="handleMessageInput(event)"
+                            oninput="handleTyping()"
+                        >
+                        <button onclick="sendMessage()" class="bg-purple-600 text-white px-6 py-2 rounded-lg hover:bg-purple-700 transition font-semibold">
+                            <i class="fas fa-paper-plane mr-2"></i>Send
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- New Chat Modal -->
+    <div id="newChatModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div class="bg-white rounded-2xl p-6 w-full max-w-md">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-2xl font-semibold">New Chat</h2>
+                <button onclick="closeNewChatModal()" class="text-gray-500 hover:text-gray-700">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Search Users</label>
+                    <input type="text" id="modal-search" oninput="searchUsersForChat()" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent" placeholder="Search by username or email">
+                </div>
+
+                <div id="users-search-results" class="space-y-2 max-h-96 overflow-y-auto">
+                    <!-- Search results will appear here -->
+                </div>
+
+                <div class="pt-4 border-t">
+                    <button onclick="showCreateGroupModal()" class="w-full bg-purple-600 text-white py-2 rounded-lg hover:bg-purple-700 transition font-semibold">
+                        <i class="fas fa-users mr-2"></i>Create Group Chat
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/app.js"></script>
+</body>
+</html>
